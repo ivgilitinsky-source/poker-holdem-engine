@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Poker Pro - v2</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --table-color: #065f46;
+            --gold: #f59e0b;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg-color);
+            color: #f8fafc;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: var(--gold);
+            text-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+            margin-bottom: 5px;
+        }
+        .status-bar {
+            background: #1e293b;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .poker-table {
+            background-color: var(--table-color);
+            border: 8px solid #1e293b;
+            border-radius: 150px;
+            width: 100%;
+            max-width: 800px;
+            padding: 40px;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.6), 0 10px 25px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 30px;
+        }
+        .zone {
+            text-align: center;
+        }
+        .zone-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #94a3b8;
+            margin-bottom: 10px;
+        }
+        .cards-container {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            min-height: 110px;
+        }
+        /* Стилизация покерных карт на CSS */
+        .card {
+            width: 70px;
+            height: 105px;
+            background: white;
+            border-radius: 6px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px;
+            box-sizing: border-box;
+            font-weight: bold;
+            font-size: 20px;
+            transform: translateY(0);
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: translateY(-5px); }
+        .card.red { color: #dc2626; }
+        .card.black { color: #1e293b; }
+        .card .suit { font-size: 24px; align-self: flex-end; }
+        
+        .btn {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #0f172a;
+            border: none;
+            padding: 12px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+            transition: all 0.2s;
+        }
+        .btn:hover { transform: scale(1.03); filter: brightness(1.1); }
+        .btn:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; box-shadow: none; }
+        .btn-deal { background: linear-gradient(135deg, #10b981, #059669); color: white; box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+    </style>
+</head>
+<body>
+
+    <h1>♠️ CRYPTO POKER v2 ♥️</h1>
+    <div class="status-bar" id="statusBar">Ожидание подключения кошелька...</div>
+    
+    <button class="btn" id="connectBtn" onclick="connectWallet()">Подключить MetaMask</button>
+
+    <div class="poker-table" id="pokerTable" style="display: none;">
+        <!-- Зона Борда (5 общих карт) -->
+        <div class="zone">
+            <div class="zone-title">Борд (Общие карты)</div>
+            <div class="cards-container" id="boardZone"></div>
+        </div>
+
+        <!-- Зона Игрока -->
+        <div class="zone">
+            <div class="zone-title">Ваша рука</div>
+            <div class="cards-container" id="playerZone"></div>
+        </div>
+
+        <button class="btn btn-deal" onclick="playHand()">Сделать ставку и раздать (0.001 ETH)</button>
+    </div>
+
+    <script>
+        let walletAddress = null;
+
+        // Карта мастей для красивого отображения
+        const suitSymbols = { 'h': '♥️', 'd': '♦️', 'c': '♣️', 's': '♠️' };
+        const suitClasses = { 'h': 'red', 'd': 'red', 'c': 'black', 's': 'black' };
+
+        function renderCards(containerId, cardsArray) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            cardsArray.forEach(cardStr => {
+                const value = cardStr.slice(0, -1).replace('T', '10');
+                const suit = cardStr.slice(-1);
+                
+                const cardEl = document.createElement('div');
+                cardEl.className = `card ${suitClasses[suit]}`;
+                cardEl.innerHTML = `<div>${value}</div><div class="suit">${suitSymbols[suit]}</div>`;
+                container.appendChild(cardEl);
+            });
+        }
+
+        async function connectWallet() {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    walletAddress = accounts[0];
+                    
+                    // Безопасный запрос к нашей новой архитектуре бэкенда
+                    const res = await fetch('/api/auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ wallet: walletAddress })
+                    });
+                    const data = await res.json();
+
+                    if (data.allowed) {
+                        document.getElementById('connectBtn').style.display = 'none';
+                        document.getElementById('pokerTable').style.display = 'flex';
+                        document.getElementById('statusBar').innerText = `Игрок: ${walletAddress} | Баланс: ${data.balance} ETH`;
+                    } else {
+                        alert(`Доступ отклонен: ${data.reason}`);
+                    }
+                } catch (err) {
+                    alert('Ошибка авторизации через MetaMask');
+                }
+            } else {
+                alert('Установите MetaMask!');
+            }
+        }
+
+        async function playHand() {
+            try {
+                const res = await fetch('/api/game/deal', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ wallet: walletAddress })
+                });
+                const gameData = await res.json();
+                
+                // Рендерим карты уже в красивом CSS-виде
+                renderCards('playerZone', gameData.player);
+                renderCards('boardZone', gameData.board);
+            } catch (err) {
+                alert('Ошибка сервера при раздаче');
+            }
+        }
+    </script>
+</body>
+</html>
