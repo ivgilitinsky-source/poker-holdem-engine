@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Web3 6-Max Multiplayer Poker Room</title>
     <style>
         body { background-color: #1a1a1a; color: white; font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 10px; overflow-x: hidden; }
@@ -11,8 +12,9 @@
         .balance-panel { background: #222; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: 1px solid #444; display: flex; justify-content: space-between; align-items: center; }
         .balance-amount { color: #ffd700; font-size: 1.3em; font-weight: bold; }
         
-        button { padding: 12px 24px; font-size: 1em; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-        .btn-connect { background: #e2761b; color: white; font-size: 1.2em; margin-top: 50px; }
+        button { padding: 14px 28px; font-size: 1em; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-connect-mm { background: #e2761b; color: white; font-size: 1.2em; margin: 10px; box-shadow: 0 4px 15px rgba(226, 118, 27, 0.3); }
+        .btn-connect-wc { background: #3b82f6; color: white; font-size: 1.2em; margin: 10px; }
         .btn-withdraw { background: #dc3545; color: white; }
         .btn-deal { background: #28a745; color: white; width: 100%; font-size: 1.3em; margin-top: 15px; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4); }
         button:hover { opacity: 0.9; transform: scale(1.02); }
@@ -45,38 +47,72 @@
         .seat-cards { display: flex; justify-content: center; gap: 4px; margin-top: 5px; min-height: 45px; }
 
         /* ГЕОМЕТРИЯ СТУЛЬЕВ (6-MAX ПОЗИЦИИ) */
-        /* Точное позиционирование по кругу относительно .poker-room-wrapper */
-        #seat-0 { bottom: 5px; left: 50%; transform: translateX(-50%); }     /* Место 1: Снизу по центру (Вы) */
-        #seat-1 { bottom: 100px; left: 5px; }                                /* Место 2: Слева внизу */
-        #seat-2 { top: 100px; left: 5px; }                                   /* Место 3: Слева вверху */
-        #seat-3 { top: 5px; left: 50%; transform: translateX(-50%); }        /* Место 4: Сверху по центру */
-        #seat-4 { top: 100px; right: 5px; }                                  /* Место 5: Справа вверху */
-        #seat-5 { bottom: 100px; right: 5px; }                               /* Место 6: Справа внизу */
+        #seat-0 { bottom: 5px; left: 50%; transform: translateX(-50%); }     
+        #seat-1 { bottom: 100px; left: 5px; }                                
+        #seat-2 { top: 100px; left: 5px; }                                   
+        #seat-3 { top: 5px; left: 50%; transform: translateX(-50%); }        
+        #seat-4 { top: 100px; right: 5px; }                                  
+        #seat-5 { bottom: 100px; right: 5px; }                               
 
-        /* КАРТЫ ДЛЯ СТОЛА И ИГРОКОВ */
         .card { background: white; color: black; width: 55px; height: 80px; border-radius: 4px; display: flex; flex-direction: column; justify-content: space-between; padding: 4px; font-size: 1.1em; font-weight: bold; box-shadow: 2px 2px 6px rgba(0,0,0,0.5); box-sizing: border-box; }
         .card.red { color: #d12626; }
         
-        /* Мини-карты на руках у других игроков */
         .mini-card { background: #2e6f40; border: 1px solid white; width: 28px; height: 42px; border-radius: 2px; box-shadow: 1px 1px 3px rgba(0,0,0,0.4); color: white; font-size: 0.6em; display: flex; align-items: center; justify-content: center; font-weight: normal; }
         .mini-card.revealed { background: white; color: black; font-weight: bold; font-size: 0.7em; }
+
+        .auth-buttons { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
     </style>
+    
     <script src="/socket.io/socket.io.js"></script>
+    
+    <!-- Подключаем WalletConnect AppKit -->
+    <script type="module">
+        import { createWeb3Modal, defaultWagmiConfig } from 'https://unpkg.com/@web3modal/wagmi@all/_cdn';
+        import { mainnet, sepolia } from 'https://unpkg.com/viem/chains';
+        import { watchAccount } from 'https://unpkg.com/@wagmi/core@all/_cdn';
+
+        // Используем проверенный публичный Project ID
+        const projectId = '8e6b5ffdcbc9794bf2c4da23882d06de';
+
+        const metadata = {
+            name: 'Web3 Poker Room',
+            description: '6-Max Multiplayer Poker',
+            url: window.location.origin,
+            icons: ['https://avatars.githubusercontent.com/u/37784886']
+        };
+
+        const chains = [sepolia, mainnet];
+        const wagmiConfig = defaultWagmiConfig({ chains, projectId, metadata });
+        const modal = createWeb3Modal({ wagmiConfig, projectId, chains });
+
+        window.openWalletModal = () => modal.open();
+
+        watchAccount((account) => {
+            if (account && account.isConnected && account.address) {
+                window.onWalletConnected(account.address);
+            }
+        });
+    </script>
 </head>
 <body>
 
 <div class="container">
-    <h1>🎰 Web3 6-Max Poker Room (Версия 5.1)</h1>
+    <h1>🎰 Web3 6-Max Poker Room (Mobile Friendly v5.2)</h1>
     
     <div id="statusBar">Ожидание подключения кошелька...</div>
 
     <div id="authZone">
         <p>Займите одно из 6 свободных мест за покерным столом</p>
-        <button onclick="connectWallet()" class="btn-connect">🦊 Подключить MetaMask и Сесть</button>
+        <div class="auth-buttons">
+            <!-- КНОПКА 1: Прямой вызов мобильного MetaMask без посредников -->
+            <button onclick="connectDirectMetaMask()" class="btn-connect-mm">🦊 Открыть прямо в MetaMask</button>
+            
+            <!-- КНОПКА 2: WalletConnect (для других кошельков) -->
+            <button onclick="window.openWalletModal()" class="btn-connect-wc">🔌 Другие кошельки (WalletConnect)</button>
+        </div>
     </div>
 
     <div id="gameZone" style="display:none;">
-        
         <div class="balance-panel">
             <div>
                 <span>Ваш адрес: </span><span id="myWalletDisplay" style="color:#aaa; font-weight:bold;">0x...</span>
@@ -86,25 +122,18 @@
             </div>
         </div>
 
-        <!-- КРУТАЯ ИГРОВАЯ ЗОНА ВОКРУГ СТОЛА -->
         <div class="poker-room-wrapper">
-            
-            <!-- Места для 6 игроков (рендерится скриптом, изначально пустые) -->
-            <div id="seat-0" class="seat empty">🪑 Пусто (Место 1)</div>
-            <div id="seat-1" class="seat empty">🪑 Пусто (Место 2)</div>
-            <div id="seat-2" class="seat empty">🪑 Пусто (Место 3)</div>
-            <div id="seat-3" class="seat empty">🪑 Пусто (Место 4)</div>
-            <div id="seat-4" class="seat empty">🪑 Пусто (Место 5)</div>
-            <div id="seat-5" class="seat empty">🪑 Пусто (Место 6)</div>
+            <div id="seat-0" class="seat empty">🪑 Стул 1</div>
+            <div id="seat-1" class="seat empty">🪑 Стул 2</div>
+            <div id="seat-2" class="seat empty">🪑 Стул 3</div>
+            <div id="seat-3" class="seat empty">🪑 Стул 4</div>
+            <div id="seat-4" class="seat empty">🪑 Стул 5</div>
+            <div id="seat-5" class="seat empty">🪑 Стул 6</div>
 
-            <!-- Сама овальная чаша стола по центру -->
             <div class="poker-table">
                 <div class="zone-title">Общий Борд</div>
-                <div id="boardZone" class="card-container">
-                    <!-- Сюда прилетят 5 карт флоп-терн-ривер -->
-                </div>
+                <div id="boardZone" class="card-container"></div>
             </div>
-
         </div>
 
         <button onclick="triggerDeal()" class="btn-deal">🎰 Запустить общую раздачу (Ставка 10 фишек)</button>
@@ -119,47 +148,53 @@ let myCards = [];
 const suitSymbols = { 'H': '♥', 'D': '♦', 'C': '♣', 'S': '♠' };
 const suitClasses = { 'H': 'red', 'D': 'red', 'C': 'black', 'S': 'black' };
 
-async function connectWallet() {
+// Прямое подключение для ПК и 100% обход бага на телефонах
+async function connectDirectMetaMask() {
+    // Если мы на ПК и расширение есть
     if (typeof window.ethereum !== 'undefined') {
         try {
             const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
-            walletAddress = accounts[0];
-            
-            document.getElementById('myWalletDisplay').innerText = `${walletAddress.slice(0,6)}...${walletAddress.slice(-4)}`;
-            
-            socket = io();
-            socket.emit('joinTable', walletAddress);
-            setupSocketListeners();
-
-            document.getElementById('authZone').style.display = 'none';
-            document.getElementById('gameZone').style.display = 'block';
+            window.onWalletConnected(accounts[0]);
         } catch (err) {
             alert("Ошибка подключения кошелька");
         }
     } else {
-        alert('Пожалуйста, установите MetaMask!');
+        // ЕСЛИ МЫ НА ТЕЛЕФОНЕ: принудительно перезапускаем этот же сайт внутри встроенного браузера MetaMask
+        const currentUrl = window.location.href.replace('https://', '').replace('http://', '');
+        const metamaskAppDeepLink = `https://metamask.app.link/dapp/${currentUrl}`;
+        window.location.href = metamaskAppDeepLink;
     }
+}
+
+window.onWalletConnected = function(address) {
+    if (walletAddress) return; 
+    
+    walletAddress = address;
+    document.getElementById('myWalletDisplay').innerText = `${walletAddress.slice(0,6)}...${walletAddress.slice(-4)}`;
+    
+    socket = io();
+    socket.emit('joinTable', walletAddress);
+    setupSocketListeners();
+
+    document.getElementById('authZone').style.display = 'none';
+    document.getElementById('gameZone').style.display = 'block';
 }
 
 function setupSocketListeners() {
     const statusBar = document.getElementById('statusBar');
 
-    // Слушаем обновление позиций игроков от сервера
     socket.on('updatePlayers', (serverPlayers) => {
-        // Очищаем все стулья до дефолтных
         for (let i = 0; i < 6; i++) {
             const seat = document.getElementById(`seat-${i}`);
             seat.className = "seat empty";
             seat.innerHTML = `🪑 Стул ${i+1}<br><span style="font-size:0.8em;color:#555;">Свободно</span>`;
         }
 
-        // Распределяем игроков по стульям
         serverPlayers.forEach((player, index) => {
             const seat = document.getElementById(`seat-${index}`);
             const isMe = player.wallet === walletAddress.toLowerCase();
             
             seat.className = isMe ? "seat active-player" : "seat";
-            
             seat.innerHTML = `
                 <div class="seat-name">${isMe ? "😎 ВЫ" : "👤 " + player.wallet.slice(0,6)}</div>
                 <div class="seat-balance">${player.balance} 🪙</div>
@@ -171,22 +206,15 @@ function setupSocketListeners() {
         });
 
         statusBar.innerText = `Игра готова. Игроков за столом: ${serverPlayers.length}/6`;
-        
-        // Если у нас уже были карты, перерисуем их в наш бокс
         if(myCards.length > 0) renderMyCardsInSeat(serverPlayers);
     });
 
-    // Получаем секретные карты
-    socket.on('yourCards', (cards) => {
-        myCards = cards;
-    });
+    socket.on('yourCards', (cards) => { myCards = cards; });
 
-    // Новая раздача началась
     socket.on('gameStarted', (data) => {
         renderCards('boardZone', data.board);
         statusBar.innerText = `🎰 Дилер сдал карты! Ставки сделаны.`;
         
-        // Находим наш индекс за столом, чтобы отрисовать именно наши карты лицом вверх
         data.players.forEach((player, index) => {
             if (player.wallet === walletAddress.toLowerCase() && myCards.length > 0) {
                 const myCardsContainer = document.getElementById(`cards-seat-${index}`);
@@ -232,7 +260,6 @@ function renderMyCardsInSeat(serverPlayers) {
 function triggerDeal() { socket.emit('startDeal'); }
 function triggerWithdraw() { socket.emit('requestWithdraw', walletAddress); }
 
-// Отрисовка карт на общем борде
 function renderCards(zoneId, cardsArray) {
     const zone = document.getElementById(zoneId);
     zone.innerHTML = '';
@@ -247,7 +274,6 @@ function renderCards(zoneId, cardsArray) {
             <div style="text-align: right; transform: rotate(180deg); font-size:0.9em;">${card.value}</div>
         `;
         zone.appendChild(cardEl);
-        
     });
 }
 </script>
